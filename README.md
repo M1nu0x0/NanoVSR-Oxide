@@ -5,6 +5,35 @@ Unofficial Rust implementation of [NanoVSR](https://github.com/filippawlicki/nan
 
 > Not affiliated with or endorsed by the NanoVSR authors.
 
+## Installation
+
+The crate is not on crates.io yet, so add it from GitHub, together with Burn. It needs Rust 1.95 or
+newer.
+
+```console
+cargo add --git https://github.com/M1nu0x0/NanoVSR-Oxide nanovsr-oxide --features vulkan
+cargo add burn@0.22.1 --no-default-features
+```
+
+Pick the feature for the hardware you want to run on:
+
+| Feature | Hardware | Device |
+| - | - | - |
+| `vulkan` | NVIDIA, AMD and Intel GPUs | `Device::vulkan(Default::default())` |
+| `cuda` | NVIDIA GPUs, faster than `vulkan` | `Device::cuda(0)` |
+| `metal` | Apple GPUs | `Device::metal(Default::default())` |
+| `wgpu` | GPUs through WebGPU | `Device::wgpu(Default::default())` |
+| `flex` | CPU | `Device::flex()` |
+
+`metal` and `wgpu` have not been tested yet.
+
+`cuda` only needs the NVIDIA driver, not the CUDA Toolkit. For now it also needs an older `llvm-sys`,
+because the latest one breaks the build:
+
+```console
+cargo update -p llvm-sys --precise 231.0.5
+```
+
 ## Weights
 
 The weights are not part of this repository. The NanoVSR authors publish them on
@@ -35,6 +64,63 @@ let model = NanoVsrConfig::nano_226k()
 
 Only the `_deploy` files of these four models work. The `.pth` checkpoints hold the larger network
 used for training, and the unidirectional model (`226k_oneway`) is not supported.
+
+## Usage
+
+The model takes a clip as a tensor and returns it with 4× the height and width. Reading and writing
+video files is up to you.
+
+```rust
+use burn::prelude::*;
+use nanovsr_oxide::NanoVsrConfig;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let device = Device::vulkan(Default::default());
+
+    let model = NanoVsrConfig::nano_226k()
+        .init(&device)
+        .load_safetensors("weights/nanovsr_226k_deploy.safetensors")?;
+
+    // [batch, frames, channels, height, width], RGB in [0, 1].
+    let clip = Tensor::<5>::zeros([1, 15, 3, 180, 320], &device);
+    let upscaled = model.forward(clip).clamp(0.0, 1.0);
+
+    println!("{:?}", upscaled.dims()); // [1, 15, 3, 720, 1280]
+    Ok(())
+}
+```
+
+Every frame uses the whole clip, so memory use grows with its length. Split long videos into short
+clips, such as 15 frames. The frames next to a split change slightly. If that is visible, run each
+clip with about 5 extra frames on both sides and drop them from the output.
+
+### Half precision
+
+On a GPU, `f16` is faster and looks the same. Configure the device before you create the model:
+
+```rust
+use burn::tensor::FloatDType;
+
+let mut device = Device::vulkan(Default::default());
+device.configure(FloatDType::F16)?;
+```
+
+### Speed
+
+Milliseconds per frame for the 226k model, from 180×320 to 720×1280 in clips of 15 frames, on an
+RTX 5060:
+
+| | `f32` | `f16` |
+| - | - | - |
+| `cuda` | 14.3 | 9.1 |
+| `vulkan` | 69.6 | 24.6 |
+| PyTorch (CUDA) | 7.7 | 4.9 |
+
+To measure it on your own GPU, clone this repository, download the weights and run:
+
+```console
+cargo run --release --features vulkan --example benchmark -- weights/nanovsr_226k_deploy.safetensors vulkan f16
+```
 
 ## License
 
