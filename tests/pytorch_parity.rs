@@ -7,7 +7,7 @@ use std::fs;
 
 use burn::{
     prelude::*,
-    tensor::{DType, Tolerance},
+    tensor::{DType, FloatDType, Tolerance},
 };
 use nanovsr_oxide::{NanoVsrConfig, NanoVsrOnewayConfig};
 use safetensors::SafeTensors;
@@ -59,6 +59,27 @@ fn rejects_weights_of_the_other_direction() {
 
     assert!(model.load_safetensors(TINY_ONEWAY_WEIGHTS).is_err());
     assert!(oneway.load_safetensors(TINY_WEIGHTS).is_err());
+}
+
+#[test]
+fn runs_both_precisions_on_one_device() {
+    let [input, expected] = read_reference(TINY_WEIGHTS);
+
+    for (device, tolerance) in devices() {
+        for (dtype, tolerance) in [(FloatDType::F32, tolerance), (FloatDType::F16, 1e-2)] {
+            if !device.supports_dtype(dtype) {
+                continue;
+            }
+            let model = NanoVsrConfig::new(8, 2).init(&device);
+            let model = model.load_safetensors_as(TINY_WEIGHTS, dtype).unwrap();
+            let output = model.forward(Tensor::from_data(input.clone(), (&device, dtype.into())));
+
+            assert_eq!(output.dtype(), dtype.into());
+            output
+                .into_data_as::<f32>()
+                .assert_approx_eq::<f32>(&expected, Tolerance::absolute(tolerance));
+        }
+    }
 }
 
 fn assert_matches_pytorch(config: NanoVsrConfig, weights: &str) {
