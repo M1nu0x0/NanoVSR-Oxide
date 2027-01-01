@@ -1,0 +1,35 @@
+[package]
+name = "nanovsr-oxide-python"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Python bindings for nanovsr-oxide"
+license = "MIT"
+repository = "https://github.com/M1nu0x0/NanoVSR-Oxide"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+# The module only works inside a Python interpreter. It is tested in tests/.
+test = false
+doctest = false
+
+[features]
+# NVIDIA GPUs, faster than Vulkan.
+cuda = ["nanovsr-oxide/cuda"]
+
+[dependencies]
+burn = { version = "0.22.1", default-features = false, features = ["std"] }
+nanovsr-oxide = { path = "..", features = ["flex"] }
+numpy = "0.30"
+pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nanovsr-oxide = { path = "..", features = ["metal"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+nanovsr-oxide = { path = "..", features = ["vulkan"] }
+
+[lints]
+workspace = true

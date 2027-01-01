@@ -1,0 +1,35 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "nanovsr-oxide"
+description = "4x video super-resolution with NanoVSR, without PyTorch"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES"]
+keywords = ["nanovsr", "super-resolution", "upscaling", "video", "inference"]
+dependencies = ["numpy>=1.24"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+video = ["av>=14"]
+
+[project.urls]
+Repository = "https://github.com/M1nu0x0/NanoVSR-Oxide"
+
+[dependency-groups]
+dev = ["av>=14", "pytest>=8", "ruff", "safetensors"]
+
+[tool.maturin]
+manifest-path = "python/Cargo.toml"
+python-source = "python"
+module-name = "nanovsr_oxide._core"
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["python"]

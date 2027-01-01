@@ -2,6 +2,13 @@
 /target/
 *.pdb
 
+# Python
+__pycache__/
+.venv/
+/dist/
+/python/nanovsr_oxide/*.pyd
+/python/nanovsr_oxide/*.so
+
 # Model weights, downloaded separately
 /weights/
 

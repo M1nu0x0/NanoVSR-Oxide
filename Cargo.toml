@@ -1,3 +1,8 @@
+[workspace]
+members = ["python"]
+# The Python module is built with maturin, so leave it out of plain cargo commands.
+default-members = ["."]
+
 [package]
 name = "nanovsr-oxide"
 version = "0.1.0"
@@ -31,11 +36,11 @@ burn = { version = "0.22.1", default-features = false, features = [
 burn = { version = "0.22.1", default-features = false, features = ["flex"] }
 safetensors = "0.8"
 
-[lints.rust]
+[workspace.lints.rust]
 missing_docs = "warn"
 unreachable_pub = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 # Small constants, far below the precision limit.
 cast_precision_loss = "allow"
@@ -43,3 +48,6 @@ cast_precision_loss = "allow"
 default_trait_access = "allow"
 # Burn modules take their input tensors by value.
 needless_pass_by_value = "allow"
+
+[lints]
+workspace = true
