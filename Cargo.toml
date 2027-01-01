@@ -2,6 +2,7 @@
 name = "nanovsr-oxide"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.95"
 description = "Unofficial Rust implementation of NanoVSR: fast 4x video super-resolution"
 license = "MIT"
 repository = "https://github.com/M1nu0x0/NanoVSR-Oxide"
@@ -9,4 +10,19 @@ readme = "README.md"
 keywords = ["nanovsr", "super-resolution", "upscaling", "video", "inference"]
 categories = ["multimedia::video", "computer-vision"]
 
+[features]
+# The model code is backend-agnostic. Enable the backend you want to run on, here or on `burn`.
+default = []
+wgpu = ["burn/wgpu"]
+vulkan = ["burn/vulkan"]
+metal = ["burn/metal"]
+cuda = ["burn/cuda"]
+flex = ["burn/flex"]
+
 [dependencies]
+burn = { version = "0.22.1", default-features = false, features = [
+    "std",
+    "fusion",
+    "autotune",
+    "safetensors",
+] }

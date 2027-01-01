@@ -2,6 +2,9 @@
 /target/
 *.pdb
 
+# Model weights, downloaded separately
+/weights/
+
 # rust-analyzer
 rust-project.json
 

@@ -1,14 +1,29 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Unofficial Rust implementation of [NanoVSR](https://github.com/filippawlicki/nanovsr)
+//! (ECCV 2026), a small recurrent network for 4× video super-resolution, built on
+//! [Burn](https://burn.dev).
+//!
+//! The network is the fused, inference-only form of NanoVSR. It loads the official
+//! `*_deploy.safetensors` weights from
+//! [Hugging Face](https://huggingface.co/filippawlicki/nanovsr).
+//!
+//! ```no_run
+//! use burn::prelude::*;
+//! use nanovsr_oxide::NanoVsrConfig;
+//!
+//! # fn run(device: Device) -> Result<(), Box<dyn std::error::Error>> {
+//! let model = NanoVsrConfig::nano_226k()
+//!     .init(&device)
+//!     .load_safetensors("nanovsr_226k_deploy.safetensors")?;
+//!
+//! // [batch, frames, channels, height, width], RGB in [0, 1].
+//! let clip = Tensor::<5>::zeros([1, 15, 3, 180, 320], &device);
+//! let upscaled = model.forward(clip).clamp(0.0, 1.0); // [1, 15, 3, 720, 1280]
+//! # Ok(())
+//! # }
+//! ```
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod block;
+mod model;
+mod weights;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use model::{NanoVsr, NanoVsrConfig, SCALE};
