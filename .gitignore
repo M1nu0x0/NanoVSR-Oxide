@@ -1,0 +1,21 @@
+# Rust
+/target/
+*.pdb
+
+# rust-analyzer
+rust-project.json
+
+# macOS
+.DS_Store
+._*
+
+# Windows
+Thumbs.db
+[Dd]esktop.ini
+*.stackdump
+*.lnk
+
+# Linux
+*~
+.fuse_hidden*
+.nfs*

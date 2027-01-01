@@ -1,0 +1,12 @@
+[package]
+name = "nanovsr-oxide"
+version = "0.1.0"
+edition = "2024"
+description = "Unofficial Rust implementation of NanoVSR: fast 4x video super-resolution"
+license = "MIT"
+repository = "https://github.com/M1nu0x0/NanoVSR-Oxide"
+readme = "README.md"
+keywords = ["nanovsr", "super-resolution", "upscaling", "video", "inference"]
+categories = ["multimedia::video", "computer-vision"]
+
+[dependencies]
