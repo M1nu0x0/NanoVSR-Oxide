@@ -27,6 +27,10 @@ burn = { version = "0.22.1", default-features = false, features = [
     "safetensors",
 ] }
 
+[dev-dependencies]
+burn = { version = "0.22.1", default-features = false, features = ["flex"] }
+safetensors = "0.8"
+
 [lints.rust]
 missing_docs = "warn"
 unreachable_pub = "warn"
