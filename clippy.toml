@@ -1,0 +1,2 @@
+# Names that are not code, so they need no backticks in the docs. ".." keeps the default list.
+doc-valid-idents = ["NanoVSR", "RepVGG", "ReLU", "PReLU", "PyTorch", ".."]
