@@ -7,6 +7,9 @@ use burn::{
     prelude::*,
 };
 
+/// The number of color channels of the input and the output.
+pub(crate) const RGB: usize = 3;
+
 /// A 3×3 convolution that keeps the spatial size.
 pub(crate) fn conv3x3(channels_in: usize, channels_out: usize, device: &Device) -> Conv2d {
     Conv2dConfig::new([channels_in, channels_out], [3, 3])

@@ -9,11 +9,13 @@ use burn::{
     prelude::*,
     tensor::{DType, Tolerance},
 };
-use nanovsr_oxide::NanoVsrConfig;
+use nanovsr_oxide::{NanoVsrConfig, NanoVsrOnewayConfig};
 use safetensors::SafeTensors;
 
 const TINY_WEIGHTS: &str = "tests/fixtures/tiny_deploy.safetensors";
+const TINY_ONEWAY_WEIGHTS: &str = "tests/fixtures/tiny_oneway_deploy.safetensors";
 const OFFICIAL_WEIGHTS: &str = "weights/nanovsr_226k_deploy.safetensors";
+const OFFICIAL_ONEWAY_WEIGHTS: &str = "weights/nanovsr_226k_oneway_deploy.safetensors";
 
 #[test]
 fn tiny_model_matches_pytorch() {
@@ -21,9 +23,20 @@ fn tiny_model_matches_pytorch() {
 }
 
 #[test]
+fn tiny_oneway_model_matches_pytorch() {
+    assert_oneway_matches_pytorch(NanoVsrOnewayConfig::new(8, 2), TINY_ONEWAY_WEIGHTS);
+}
+
+#[test]
 #[ignore = "needs the official weights, see scripts/generate_reference.py"]
 fn official_226k_matches_pytorch() {
     assert_matches_pytorch(NanoVsrConfig::nano_226k(), OFFICIAL_WEIGHTS);
+}
+
+#[test]
+#[ignore = "needs the official weights, see scripts/generate_reference.py"]
+fn official_226k_oneway_matches_pytorch() {
+    assert_oneway_matches_pytorch(NanoVsrOnewayConfig::nano_226k(), OFFICIAL_ONEWAY_WEIGHTS);
 }
 
 #[test]
@@ -38,13 +51,36 @@ fn rejects_weights_of_another_model_size() {
     }
 }
 
-/// Run the model on the reference input and compare the outputs, on every enabled backend.
+#[test]
+fn rejects_weights_of_the_other_direction() {
+    let device = Device::flex();
+    let model = NanoVsrConfig::new(8, 2).init(&device);
+    let oneway = NanoVsrOnewayConfig::new(8, 2).init(&device);
+
+    assert!(model.load_safetensors(TINY_ONEWAY_WEIGHTS).is_err());
+    assert!(oneway.load_safetensors(TINY_WEIGHTS).is_err());
+}
+
 fn assert_matches_pytorch(config: NanoVsrConfig, weights: &str) {
+    compare_with_pytorch(weights, |clip| {
+        let model = config.init(&clip.device());
+        model.load_safetensors(weights).unwrap().forward(clip)
+    });
+}
+
+fn assert_oneway_matches_pytorch(config: NanoVsrOnewayConfig, weights: &str) {
+    compare_with_pytorch(weights, |clip| {
+        let model = config.init(&clip.device());
+        model.load_safetensors(weights).unwrap().forward(clip)
+    });
+}
+
+/// Upscale the reference input and compare the outputs, on every enabled backend.
+fn compare_with_pytorch(weights: &str, upscale: impl Fn(Tensor<5>) -> Tensor<5>) {
     let [input, expected] = read_reference(weights);
 
     for (device, tolerance) in devices() {
-        let model = config.init(&device).load_safetensors(weights).unwrap();
-        let output = model.forward(Tensor::from_data(input.clone(), &device));
+        let output = upscale(Tensor::from_data(input.clone(), &device));
 
         output
             .into_data()

@@ -5,7 +5,7 @@ requirements.txt and safetensors installed.
 
     python scripts/generate_reference.py ../nanovsr
 
-creates the small random model in tests/fixtures/ and its reference. To create the
+creates the small random models in tests/fixtures/ and their references. To create the
 reference for official weights instead (see the README for where to get them):
 
     python scripts/generate_reference.py ../nanovsr \
@@ -19,18 +19,16 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
 
-TINY_WEIGHTS = Path(__file__).parents[1] / "tests/fixtures/tiny_deploy.safetensors"
+FIXTURES = Path(__file__).parents[1] / "tests/fixtures"
 
 
-def save_tiny_weights():
+def save_tiny_weights(architecture, weights):
     """Save a random model that is small enough to commit."""
-    from models.nanovsr import NanoVSR
-
-    model = NanoVSR(num_feat=8, num_blocks=2, deploy=True)
+    model = architecture(num_feat=8, num_blocks=2, deploy=True)
     # Different slopes, so that swapping the two layers can't go unnoticed.
     torch.nn.init.constant_(model.upsample1.prelu.weight, 0.1)
     torch.nn.init.constant_(model.upsample2.prelu.weight, 0.4)
-    save_file(model.state_dict(), TINY_WEIGHTS)
+    save_file(model.state_dict(), weights)
 
 
 def save_reference(weights, clip):
@@ -60,10 +58,15 @@ def main():
 
     if args.weights:
         save_reference(args.weights, torch.rand(1, 5, 3, 48, 64))
-    else:
-        save_tiny_weights()
+        return
+
+    from models.nanovsr import NanoVSR, NanoVSROneway
+
+    for architecture, name in [(NanoVSR, "tiny"), (NanoVSROneway, "tiny_oneway")]:
+        weights = FIXTURES / f"{name}_deploy.safetensors"
+        save_tiny_weights(architecture, weights)
         # Odd, different sizes, so that swapping two axes can't go unnoticed.
-        save_reference(TINY_WEIGHTS, torch.rand(2, 3, 3, 9, 13))
+        save_reference(weights, torch.rand(2, 3, 3, 9, 13))
 
 
 if __name__ == "__main__":

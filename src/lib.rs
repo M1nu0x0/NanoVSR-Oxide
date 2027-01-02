@@ -24,6 +24,11 @@
 
 mod block;
 mod model;
+mod oneway;
+mod propagation;
+mod reconstruction;
 mod weights;
 
-pub use model::{NanoVsr, NanoVsrConfig, SCALE};
+pub use model::{NanoVsr, NanoVsrConfig};
+pub use oneway::{NanoVsrOneway, NanoVsrOnewayConfig};
+pub use reconstruction::SCALE;

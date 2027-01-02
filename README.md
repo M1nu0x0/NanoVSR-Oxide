@@ -47,8 +47,11 @@ size you want:
 | 644k | `NanoVsrConfig::nano_644k()` | `nanovsr_644k_deploy.safetensors` |
 | 1.7M | `NanoVsrConfig::nano_1_7m()` | `nanovsr_1.7m_deploy.safetensors` |
 | 5.4M | `NanoVsrConfig::nano_5_4m()` | `nanovsr_5.4m_deploy.safetensors` |
+| 226k-ONEWAY | `NanoVsrOnewayConfig::nano_226k()` | `nanovsr_226k_oneway_deploy.safetensors` |
 
-For example, to get the smallest one:
+226k-ONEWAY is for [live video](#live-video). The other models give better quality.
+
+For example, to get the 226k model:
 
 ```console
 curl -L --create-dirs -o weights/nanovsr_226k_deploy.safetensors https://huggingface.co/filippawlicki/nanovsr/resolve/main/nanovsr_226k_deploy.safetensors
@@ -62,8 +65,7 @@ let model = NanoVsrConfig::nano_226k()
     .load_safetensors("weights/nanovsr_226k_deploy.safetensors")?;
 ```
 
-Only the `_deploy` files of these four models work. The `.pth` checkpoints hold the larger network
-used for training, and the unidirectional model (`226k_oneway`) is not supported.
+Only the `_deploy` files work. The `.pth` checkpoints hold the larger network used for training.
 
 ## Usage
 
@@ -93,6 +95,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Every frame uses the whole clip, so memory use grows with its length. Split long videos into short
 clips, such as 15 frames. The frames next to a split change slightly. If that is visible, run each
 clip with about 5 extra frames on both sides and drop them from the output.
+
+### Live video
+
+The model above needs the whole clip before it can upscale the first frame. For live video, use the
+unidirectional model instead. It takes one frame at a time and only looks at the frames before it:
+
+```rust
+let model = NanoVsrOnewayConfig::nano_226k()
+    .init(&device)
+    .load_safetensors("weights/nanovsr_226k_oneway_deploy.safetensors")?;
+
+let mut state = None;
+for frame in video { // [batch, channels, height, width]
+    let (upscaled, next) = model.step(frame, state);
+    state = Some(next);
+}
+```
+
+Set `state` back to `None` after a scene cut.
 
 ### Half precision
 

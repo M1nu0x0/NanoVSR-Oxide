@@ -1,21 +1,10 @@
-use burn::{
-    nn::{
-        conv::{Conv2d, Conv2dConfig},
-        interpolate::{Interpolate2d, Interpolate2dConfig, InterpolateMode},
-    },
-    prelude::*,
+use burn::prelude::*;
+
+use crate::{
+    block::{ConvBlock, ConvBlockConfig, RGB},
+    propagation::{conv_blocks, frames, propagate},
+    reconstruction::{Reconstruction, ReconstructionConfig},
 };
-
-use crate::block::{ConvBlock, ConvBlockConfig, UpsampleBlock, UpsampleBlockConfig, conv3x3};
-
-/// The upscaling factor. It is fixed by the architecture and the released weights.
-pub const SCALE: usize = 4;
-
-/// The number of color channels of the input and the output.
-const RGB: usize = 3;
-
-/// The width of the last, full-resolution stage. It is the same for every model size.
-const HIGH_RES_FEATURES: usize = 32;
 
 /// Bidirectional NanoVSR, in its fused inference form.
 ///
@@ -25,11 +14,7 @@ pub struct NanoVsr {
     feat_extract: ConvBlock,
     forward_net: Vec<ConvBlock>,
     backward_net: Vec<ConvBlock>,
-    fusion: Conv2d,
-    upsample1: UpsampleBlock,
-    upsample2: UpsampleBlock,
-    conv_last: Conv2d,
-    upscale_input: Interpolate2d,
+    reconstruction: Reconstruction,
 }
 
 /// Configuration to create a [`NanoVsr`] model.
@@ -70,25 +55,12 @@ impl NanoVsrConfig {
     #[must_use]
     pub fn init(&self, device: &Device) -> NanoVsr {
         let features = self.num_features;
-        let propagation = || {
-            (0..self.num_blocks)
-                .map(|_| ConvBlockConfig::new(features, features).init(device))
-                .collect()
-        };
 
         NanoVsr {
             feat_extract: ConvBlockConfig::new(RGB, features).init(device),
-            forward_net: propagation(),
-            backward_net: propagation(),
-            fusion: Conv2dConfig::new([2 * features, features], [1, 1]).init(device),
-            upsample1: UpsampleBlockConfig::new(features, features).init(device),
-            upsample2: UpsampleBlockConfig::new(features, HIGH_RES_FEATURES).init(device),
-            conv_last: conv3x3(HIGH_RES_FEATURES, RGB, device),
-            upscale_input: Interpolate2dConfig::new()
-                .with_scale_factor(Some([SCALE as f32; 2]))
-                .with_mode(InterpolateMode::Linear)
-                .with_align_corners(false)
-                .init(),
+            forward_net: conv_blocks(self.num_blocks, features, device),
+            backward_net: conv_blocks(self.num_blocks, features, device),
+            reconstruction: ReconstructionConfig::new(2 * features, features).init(device),
         }
     }
 }
@@ -114,7 +86,10 @@ impl NanoVsr {
         let outputs = frames(&clip)
             .zip(forward)
             .zip(backward.into_iter().rev())
-            .map(|((frame, forward), backward)| self.reconstruct(frame, forward, backward))
+            .map(|((frame, forward), backward)| {
+                let hidden = Tensor::cat(vec![forward, backward], 1);
+                self.reconstruction.forward(hidden, frame)
+            })
             .collect();
 
         Tensor::stack(outputs, 1)
@@ -128,40 +103,4 @@ impl NanoVsr {
 
         features.reshape([batch, num_frames, num_features, height, width])
     }
-
-    /// Fuse both directions, upsample them and add the result to the bilinear upscaled frame.
-    fn reconstruct(&self, frame: Tensor<4>, forward: Tensor<4>, backward: Tensor<4>) -> Tensor<4> {
-        let x = self.fusion.forward(Tensor::cat(vec![forward, backward], 1));
-        let x = self.upsample1.forward(x);
-        let x = self.upsample2.forward(x);
-        let x = self.conv_last.forward(x);
-
-        x + self.upscale_input.forward(frame)
-    }
-}
-
-/// Run the blocks over the frames in order, adding the previous hidden state to each input.
-///
-/// Returns the hidden state of every frame, computed lazily.
-fn propagate(
-    blocks: &[ConvBlock],
-    frames: impl Iterator<Item = Tensor<4>>,
-) -> impl Iterator<Item = Tensor<4>> {
-    let mut previous: Option<Tensor<4>> = None;
-
-    frames.map(move |features| {
-        let input = match previous.take() {
-            Some(previous) => features + previous,
-            None => features,
-        };
-        let hidden = blocks.iter().fold(input, |x, block| block.forward(x));
-        previous = Some(hidden.clone());
-
-        hidden
-    })
-}
-
-/// Iterate over the frames of a `[batch, frames, channels, height, width]` tensor.
-fn frames(clip: &Tensor<5>) -> impl DoubleEndedIterator<Item = Tensor<4>> {
-    clip.clone().iter_dim(1).map(|frame| frame.squeeze_dim(1))
 }
