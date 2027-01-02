@@ -133,8 +133,8 @@ RTX 5060:
 
 | | `f32` | `f16` |
 | - | - | - |
-| `cuda` | 14.3 | 9.1 |
-| `vulkan` | 69.6 | 24.6 |
+| `cuda` | 14.5 | 10.0 |
+| `vulkan` | 45.1 | 29.9 |
 | PyTorch (CUDA) | 7.7 | 4.9 |
 
 To measure it on your own GPU, clone this repository, download the weights and run:
